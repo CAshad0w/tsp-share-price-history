@@ -3,6 +3,8 @@
 Historical Thrift Savings Plan (TSP) fund share prices in a public CSV for
 spreadsheets, notebooks, and other projects.
 
+**Latest price date:** 2026-12-03 <!-- latest-price-date -->
+
 [Download the CSV](data/tsp-share-price-history.csv?raw=1)
 
 ## Example analysis
@@ -12,6 +14,16 @@ spreadsheets, notebooks, and other projects.
 This snapshot uses published prices from June 2, 2003 through November 23,
 2026. Run the Python example below to plot growth through the latest date in
 the CSV.
+
+## Quick start with Google Sheets
+
+Paste this formula into A1 of an empty sheet:
+
+```excel
+=IMPORTDATA("https://raw.githubusercontent.com/CAshad0w/tsp-share-price-history/main/data/tsp-share-price-history.csv")
+```
+
+[Chart the growth of $100 in Google Sheets](https://cashad0w.github.io/tsp-google-sheets/)
 
 ## Quick start with Python
 
@@ -82,3 +94,5 @@ The CSV in `data/` mirrors share prices published by the
 [Thrift Savings Plan](https://www.tsp.gov/share-price-history/).
 The repository maintainer claims no ownership of the source data.
 The MIT License covers the updater script only.
+
+When publishing a price update, stage the refreshed `README.md` together with the historical CSV.
