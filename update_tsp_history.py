@@ -110,6 +110,21 @@ def merge_history(
         for price_date, values in sorted(prices.items()):
             writer.writerow([price_date.isoformat(), *(values.get(fund, "") for fund in funds)])
 
+    # Refresh only the README belonging to the repository's published dataset.
+    root = Path(__file__).resolve().parent
+    if history.resolve() == root / "data" / "tsp-share-price-history.csv":
+        readme = root / "README.md"
+        original = readme.read_text(encoding="utf-8")
+        updated = re.sub(
+            r"(?m)^\\*\\*Latest price date:\\*\\* \\d{4}-\\d{2}-\\d{2} <!-- latest-price-date -->$",
+            f"**Latest price date:** {max(prices).isoformat()} <!-- latest-price-date -->",
+            original,
+        )
+        if updated != original:
+            staged = candidate.parent / "README.md"
+            staged.write_text(updated, encoding="utf-8")
+            staged.replace(readme)
+
     if history.exists() and candidate.read_bytes() == history.read_bytes():
         return False
     candidate.replace(history)
