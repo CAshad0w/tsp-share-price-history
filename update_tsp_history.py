@@ -73,21 +73,53 @@ def download_csv(output: Path, headless: bool) -> None:
         if response is not None and not response.ok:
             raise ValueError(f"TSP returned HTTP {response.status}.")
 
-        page.get_by_text("All share prices", exact=True).filter(visible=True).first.click()
-        time_frame = page.locator(
-            '[data-component="timeframe-filter"][data-tab-type="all-prices"]'
-        ).filter(visible=True)
-        time_frame.locator(
-            'button, [role="button"], [role="combobox"], [aria-expanded]'
-        ).filter(visible=True).first.click()
-        time_frame.get_by_text("5 days", exact=True).filter(visible=True).click()
-        applied_filter = re.compile(r"^From (?:Last )?5 Days$", re.I)
-        page.get_by_text(applied_filter).filter(visible=True).wait_for()
-        page.get_by_text("Actions", exact=True).filter(visible=True).click()
+        from time import monotonic
+        from playwright.sync_api import TimeoutError as PlaywrightTimeout
 
+        tab = page.get_by_role("tab", name="All share prices", exact=True)
+        selected = page.get_by_role("tab", name="All share prices", exact=True, selected=True)
+        tab.wait_for(state="visible")
+        graph = "svg.highcharts-root path.highcharts-graph:visible"
+        print("Waiting for the initial Lifecycle chart to draw...", flush=True)
+        lifecycle = page.get_by_role("tabpanel", name="Lifecycle funds")
+        lifecycle.locator(graph).first.wait_for(state="visible", timeout=30_000)
+        print("Initial chart drawn. Switching tabs.", flush=True)
+
+        # TSP can display the tab before it responds to clicks.
+        deadline = monotonic() + 30
+        while not selected.is_visible():
+            if monotonic() >= deadline:
+                raise ValueError("TSP did not activate the All share prices tab.")
+            tab.click(timeout=5_000)
+            try:
+                selected.wait_for(state="visible", timeout=2_000)
+            except PlaywrightTimeout:
+                continue
+
+        panel = page.get_by_role("tabpanel", name="All share prices")
+        panel.wait_for(state="visible")
+
+        applied = panel.get_by_role(
+            "button", name=re.compile(r"^(?:Last\s+)?5\s+days?\b", re.I)
+        )
+        if not applied.is_visible():
+            # The button name includes the selected range and the dropdown icon.
+            period = panel.get_by_role("button", name=re.compile(
+                r"YTD|year.to.date|last .*days?|months?|years?|all time|specific day|custom date",
+                re.I,
+            ))
+            period.click()
+            panel.locator("label").filter(
+                has_text=re.compile(r"^\s*5 days\s*$", re.I)
+            ).click()
+        applied.wait_for(state="visible")
+
+        print("Waiting for the All share prices chart to draw...", flush=True)
+        panel.locator(graph).first.wait_for(state="visible", timeout=30_000)
+        print("All-prices chart drawn. Opening Actions.", flush=True)
+        page.get_by_role("button", name="Actions", exact=True).click()
         with page.expect_download(timeout=30_000) as pending:
-            page.get_by_text("Download CSV", exact=True).filter(visible=True).click()
-
+            page.get_by_role("menuitem", name="Download CSV", exact=True).click()
         pending.value.save_as(output)
 
 
