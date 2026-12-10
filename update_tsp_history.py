@@ -116,7 +116,7 @@ def merge_history(
         readme = root / "README.md"
         original = readme.read_text(encoding="utf-8")
         updated = re.sub(
-            r"(?m)^\\*\\*Latest price date:\\*\\* \\d{4}-\\d{2}-\\d{2} <!-- latest-price-date -->$",
+            r"(?m)^\*\*Latest price date:\*\* \d{4}-\d{2}-\d{2} <!-- latest-price-date -->$",
             f"**Latest price date:** {max(prices).isoformat()} <!-- latest-price-date -->",
             original,
         )
