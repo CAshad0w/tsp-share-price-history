@@ -1,6 +1,13 @@
-name: Test TSP download
+name: TSP share prices
 on:
   workflow_dispatch:
+  schedule:
+    - cron: '17 0 * * *'
+      timezone: America/New_York
+
+concurrency:
+  group: tsp-share-price-update
+  cancel-in-progress: false
 
 permissions:
   contents: read
@@ -31,3 +38,54 @@ jobs:
           path: ${{ runner.temp }}/tsp/tsp-five-day-prices.csv
           if-no-files-found: error
           retention-days: 7
+
+  publish:
+    if: github.event_name == 'schedule'
+    needs: download
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: ${{ github.event.repository.default_branch }}
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+      - uses: actions/download-artifact@v4
+        with:
+          name: tsp-five-day-prices
+          path: ${{ runner.temp }}/tsp
+      - name: Verify coverage and merge
+        run: |
+          python - <<'PY'
+          import os
+          from pathlib import Path
+
+          from update_tsp_history import read_prices
+
+          _, history = read_prices(Path("data/tsp-share-price-history.csv"))
+          export = Path(os.environ["RUNNER_TEMP"]) / "tsp" / "tsp-five-day-prices.csv"
+          _, recent = read_prices(export)
+          latest = max(history)
+          if max(recent) < latest:
+              raise SystemExit(f"Export ends at {max(recent)}, before published date {latest}.")
+          if latest not in recent:
+              raise SystemExit(f"Export does not contain the latest published date {latest}. Import a 30-day export to backfill.")
+          PY
+          python update_tsp_history.py \
+            --input-csv "${RUNNER_TEMP}/tsp/tsp-five-day-prices.csv" \
+            --output data/tsp-share-price-history.csv
+      - name: Publish changed prices
+        run: |
+          git add -- README.md data/tsp-share-price-history.csv
+          if git diff --cached --quiet; then
+            echo "Prices are already current."
+            exit 0
+          fi
+          latest=$(tail -n 1 data/tsp-share-price-history.csv | cut -d, -f1)
+          git -c user.name='github-actions[bot]' \
+            -c user.email='41898282+github-actions[bot]@users.noreply.github.com' \
+            commit -m "Update TSP share prices through ${latest}"
+          git push origin "HEAD:refs/heads/${{ github.event.repository.default_branch }}"
