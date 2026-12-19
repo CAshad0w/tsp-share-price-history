@@ -3,7 +3,7 @@
 Historical Thrift Savings Plan (TSP) fund share prices in a public CSV for
 spreadsheets, notebooks, and other projects.
 
-**Latest price date:** 2026-12-17 <!-- latest-price-date -->
+**Latest price date:** 2026-12-18 <!-- latest-price-date -->
 
 [Download the CSV](data/tsp-share-price-history.csv?raw=1)
 
